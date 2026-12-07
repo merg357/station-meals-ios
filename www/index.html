@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station Meals — Crew Meal Planner &amp; Split</title>
+<style>
+/* ===== Mergify Design Standard v1 — kit tokens (verbatim) ===== */
+/* Mergify Design Standard v1 — tokens.css
+   Single source of design tokens for HTML/WebView apps and web artifacts.
+   Dark-first: dark palette is the default; light is an explicit opt-in via
+   [data-theme="light"] on <html>. Never hard-code colors/spacing in app CSS —
+   reference these variables. Values follow Material 3 roles + M3 Expressive
+   shape/type direction, hand-tuned for Jim's dark premium apps (PepVault pilot).
+   Source basis: https://m3.material.io (color roles, type scale, shape scale,
+   motion tokens) — see ../../RESEARCH.md. */
+
+:root {
+  /* ---- Color (dark-first, M3 roles) ---- */
+  --bg:            #0b1017;  /* background */
+  --surface:       #111927;  /* surface */
+  --surface-1:     #16202f;  /* surface-container-low */
+  --surface-2:     #1b2839;  /* surface-container */
+  --surface-3:     #22334a;  /* surface-container-high */
+  --on-surface:    #e6eef7;  /* on-surface */
+  --on-variant:    #9db0c5;  /* on-surface-variant */
+  --outline:       #2c3e55;  /* outline-variant */
+  --primary:       #2dd4bf;  /* teal accent (fleet accent) */
+  --primary-ink:   #062a26;  /* text on primary */
+  --primary-dim:   rgba(45, 212, 191, .14);
+  --accent-grad:   linear-gradient(135deg, #14b8a6, #2dd4bf 55%, #67e8f9);
+  --success:       #34d399;
+  --warning:       #fbbf24;
+  --danger:        #f87171;
+  --danger-dim:    rgba(248, 113, 113, .13);
+  --scrim:         rgba(3, 7, 12, .62);
+
+  /* ---- Spacing (4pt scale) ---- */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px;
+  --page-pad: var(--sp-4);
+  --tap-min: 44px; /* minimum touch target */
+
+  /* ---- Radius (M3 shape scale, Expressive leans larger) ---- */
+  --r-xs: 4px; --r-sm: 8px; --r-md: 12px; --r-lg: 16px;
+  --r-xl: 20px; --r-2xl: 28px; --r-full: 999px;
+
+  /* ---- Elevation (shadow levels 1–3, dark-tuned) ---- */
+  --el-1: 0 1px 2px rgba(0,0,0,.35), 0 1px 6px rgba(0,0,0,.22);
+  --el-2: 0 4px 10px rgba(0,0,0,.38), 0 2px 4px rgba(0,0,0,.25);
+  --el-3: 0 10px 28px rgba(0,0,0,.5),  0 4px 8px rgba(0,0,0,.3);
+
+  /* ---- Type scale (M3 roles, system font stack — offline safe) ---- */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+  --fs-display: 28px; --lh-display: 34px;
+  --fs-title:   20px; --lh-title:   26px;
+  --fs-heading: 16px; --lh-heading: 22px;
+  --fs-body:    15px; --lh-body:    21px;
+  --fs-label:   13px; --lh-label:   18px;
+  --fs-caption: 12px; --lh-caption: 16px;
+
+  /* ---- Motion ----
+     Durations follow M3: short 50–200ms (micro), medium 250–400ms (screens),
+     long 450–600ms (large surfaces). Product UI in this fleet: stay ≤300ms
+     except sheets/hero moments. Animate transform + opacity ONLY. */
+  --dur-1: 90ms;   /* press feedback */
+  --dur-2: 160ms;  /* chips, toggles, small fades */
+  --dur-3: 240ms;  /* screen transitions, list items */
+  --dur-4: 320ms;  /* sheets, container transforms */
+  --dur-5: 480ms;  /* hero / success moments only */
+  /* M3 easings (official web conversions, m3.material.io/styles/motion) */
+  --ease-standard:        cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized:      cubic-bezier(0.2, 0, 0, 1);
+  --ease-emph-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-emph-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  /* Spring approximations. True M3 Expressive springs are physics
+     (spatial default: dampingRatio 0.8 / stiffness 380; fast: 0.6 / 800) —
+     CSS cannot run them, so these cubic-beziers approximate the feel:
+     a slight overshoot for spatial moves, none for fades/color. */
+  --ease-spring:        cubic-bezier(0.34, 1.35, 0.44, 1);  /* spatial, gentle overshoot */
+  --ease-spring-snappy: cubic-bezier(0.3, 1.6, 0.5, 1);     /* fast spatial */
+  --ease-out:           cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out:        cubic-bezier(0.4, 0, 0.2, 1);
+
+  --nav-h: 64px; /* fixed bottom navigation height */
+}
+
+[data-theme="light"] {
+  --bg: #f4f7fa; --surface: #ffffff; --surface-1: #eef3f8;
+  --surface-2: #e5edf4; --surface-3: #d9e4ef;
+  --on-surface: #12202f; --on-variant: #4d627a; --outline: #c3d2e0;
+  --primary: #0d9488; --primary-ink: #ffffff;
+  --primary-dim: rgba(13, 148, 136, .12);
+  --scrim: rgba(18, 32, 47, .45);
+  --el-1: 0 1px 2px rgba(18,32,47,.08), 0 1px 6px rgba(18,32,47,.06);
+  --el-2: 0 4px 10px rgba(18,32,47,.1), 0 2px 4px rgba(18,32,47,.07);
+  --el-3: 0 10px 28px rgba(18,32,47,.16), 0 4px 8px rgba(18,32,47,.09);
+}
+
+/* ---- Station Meals token overrides (app seed: station red) ---- */
+:root{color-scheme:dark;
+  --primary:#e2483d; --primary-ink:#ffffff;
+  --accent-grad:linear-gradient(135deg, #b3232a, #e2483d 55%, #f0836f);
+  --header-grad:linear-gradient(135deg, #7a1f16, #3a130d);
+  --header-ink:#f5ede3;
+  --success-ink:#052e22;
+  --fs-input:16px}
+
+/* ===== kit motion.css (verbatim, incl. reduced-motion gate) ===== */
+/* Mergify Design Standard v1 — motion.css
+   Rules (non-negotiable):
+   1. Animate transform + opacity ONLY (compositor-friendly, 60fps).
+      Never animate width/height/top/left/margin in product UI.
+   2. Every animation below is disabled by the prefers-reduced-motion block
+      at the bottom. That block is part of the standard — never ship
+      motion.css without it.
+   3. Durations/easings come from tokens.css. No ad-hoc timings. */
+
+.screen { animation: screen-in var(--dur-3) var(--ease-emph-decelerate) both; }
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.screen-exit { animation: screen-out var(--dur-2) var(--ease-emph-accelerate) both; }
+@keyframes screen-out {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(-6px); }
+}
+
+/* Card / list item entrance (stagger by setting --i per item in JS/HTML) */
+.rise { animation: rise var(--dur-3) var(--ease-emph-decelerate) both;
+        animation-delay: calc(var(--i, 0) * 35ms); }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px) scale(.99); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* List item states used by the FLIP animator (transitions.js) */
+.flip-item { transition: transform var(--dur-3) var(--ease-spring),
+                        opacity  var(--dur-2) var(--ease-standard); }
+.flip-enter { opacity: 0; transform: translateY(10px) scale(.98); }
+.flip-leave { opacity: 0; transform: scale(.96); position: absolute; }
+
+/* Press feedback: every tappable gets this class or is a .btn/.chip */
+.pressable { transition: transform var(--dur-1) var(--ease-out),
+                         opacity var(--dur-1) var(--ease-out); }
+.pressable:active { transform: scale(.97); opacity: .88; }
+
+/* Chip / toggle selection */
+.chip { transition: background-color var(--dur-2) var(--ease-standard),
+                    color var(--dur-2) var(--ease-standard),
+                    transform var(--dur-1) var(--ease-out); }
+.chip:active { transform: scale(.95); }
+
+/* Progress / depletion bar: JS sets --val (0–100); width is set via
+   transform scaleX so we never animate width. Bar element is full-width,
+   transform-origin left. */
+.bar-fill { transform-origin: left center;
+            transition: transform var(--dur-4) var(--ease-spring),
+                        background-color var(--dur-3) var(--ease-standard); }
+
+/* Count-up numbers get a subtle pop when the value changes */
+.pop { animation: pop var(--dur-3) var(--ease-spring) both; }
+@keyframes pop {
+  0% { transform: scale(1); } 40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+/* Skeleton shimmer (loading placeholders). Transform-only shimmer:
+   a highlight band translating across a muted block. */
+.skeleton { position: relative; overflow: hidden; background: var(--surface-2);
+            border-radius: var(--r-md); min-height: 18px; }
+.skeleton::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 30%,
+    rgba(255,255,255,.08) 50%, transparent 70%);
+  transform: translateX(-100%); animation: shimmer 1.3s var(--ease-in-out) infinite; }
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+/* Success check: draw-in circle + tick (SVG stroke-dashoffset is a paint
+   property, used ONLY for this one signature mark — keep it small). */
+.success-check { width: 56px; height: 56px; }
+.success-check circle, .success-check path {
+  fill: none; stroke: var(--success); stroke-width: 3; stroke-linecap: round;
+  stroke-linejoin: round; }
+.success-check circle { stroke-dasharray: 151; stroke-dashoffset: 151;
+  animation: draw var(--dur-4) var(--ease-out) forwards; }
+.success-check path { stroke-dasharray: 40; stroke-dashoffset: 40;
+  animation: draw var(--dur-3) var(--dur-2) var(--ease-out) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+/* View Transitions API (transitions.js uses document.startViewTransition).
+   Same-document transitions are Baseline 2025 (Chrome 111+, Safari 18+,
+   Firefox 144+). Fallback without the API = instant swap, still correct. */
+::view-transition-old(root) { animation: vt-out var(--dur-2) var(--ease-emph-accelerate) both; }
+::view-transition-new(root) { animation: vt-in var(--dur-3) var(--ease-emph-decelerate) both; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes vt-in  { from { opacity: 0; transform: translateY(10px); } }
+
+/* Sheet entrance */
+.sheet { animation: sheet-in var(--dur-4) var(--ease-spring) both; }
+@keyframes sheet-in {
+  from { opacity: .6; transform: translateY(48px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.toast { animation: toast-in var(--dur-3) var(--ease-spring) both; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(16px) scale(.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---- MANDATORY reduced-motion gate — do not remove ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+}
+/* ===== Station Meals app CSS — kit tokens only ===== */
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--on-surface);
+  font-size:var(--fs-body);line-height:1.45}
+header{padding:var(--sp-4);background:var(--header-grad);color:var(--header-ink);
+  border-bottom:3px solid var(--primary);box-shadow:var(--el-1)}
+header h1{margin:0;font-size:var(--fs-display);line-height:var(--lh-display);letter-spacing:-.02em;
+  display:flex;align-items:center;gap:var(--sp-3)}
+header h1 svg{width:30px;height:30px;flex:none}
+header p{margin:4px 0 0;color:var(--header-ink);opacity:.88}
+main{max-width:760px;margin:0 auto;padding:var(--sp-3) var(--sp-3)
+  calc(var(--nav-h) + var(--sp-6) + env(safe-area-inset-bottom, 0px))}
+section{background:var(--surface-1);border:1px solid var(--outline);border-radius:var(--r-xl);
+  padding:var(--sp-4);margin:0 0 var(--sp-4);box-shadow:var(--el-1);scroll-margin-top:var(--sp-3);
+  animation:rise var(--dur-3) var(--ease-emph-decelerate) both}
+h2{margin:0 0 8px;font-size:var(--fs-title);line-height:var(--lh-title)}
+h3{margin:12px 0 6px;font-size:var(--fs-heading);line-height:var(--lh-heading)}
+.mut{color:var(--on-variant);font-size:var(--fs-label)}
+.ondisk{background:color-mix(in srgb, var(--success) 12%, var(--surface-1));
+  border:1px solid var(--success);border-radius:var(--r-md);
+  padding:var(--sp-2) var(--sp-3);font-size:var(--fs-label);margin:10px 0;color:var(--on-surface)}
+label{display:block;font-size:var(--fs-label);color:var(--on-variant);font-weight:600;margin:8px 0 3px}
+input,select,textarea{width:100%;padding:10px;border-radius:var(--r-md);border:1px solid var(--outline);
+  background:var(--surface);color:var(--on-surface);font-size:var(--fs-input);min-height:var(--tap-min);
+  transition:border-color var(--dur-2) var(--ease-standard)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--primary);outline-offset:1px;border-color:transparent}
+select{line-height:1.45;min-height:44px}
+textarea{min-height:64px}
+button{background:var(--accent-grad);color:var(--primary-ink);border:0;border-radius:var(--r-full);
+  padding:10px 14px;font-size:var(--fs-body);font-weight:600;cursor:pointer;margin:4px 4px 4px 0;
+  min-height:var(--tap-min);
+  transition:transform var(--dur-1) var(--ease-out), opacity var(--dur-1) var(--ease-out),
+              background-color var(--dur-2) var(--ease-standard)}
+button:active{transform:scale(.97);opacity:.9}
+button.sec{background:var(--surface-3);color:var(--on-surface)}
+button.grn{background:var(--success);color:var(--success-ink)}
+button.sm{padding:6px 12px;font-size:var(--fs-label);min-height:36px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.member,.meal,.shopitem,.balrow{border:1px solid var(--outline);border-radius:var(--r-lg);
+  padding:10px;margin:8px 0;background:var(--surface);
+  animation:rise var(--dur-3) var(--ease-emph-decelerate) both}
+.allergy{background:var(--danger-dim);border:2px solid var(--danger);color:var(--on-surface);
+  font-weight:700;border-radius:var(--r-md);padding:6px 8px;margin:6px 0;display:block}
+.warn{background:var(--danger-dim);border:2px solid var(--danger);color:var(--on-surface);
+  border-radius:var(--r-md);padding:8px;font-weight:700;margin:6px 0}
+.tag{display:inline-block;background:var(--surface-3);color:var(--on-surface);
+  border-radius:var(--r-full);padding:2px 9px;font-size:var(--fs-label);margin:2px 2px 2px 0}
+.score{font-size:var(--fs-title);font-weight:800}
+.pos{color:var(--success)}.neg{color:var(--danger)}
+.vote button{font-size:18px;padding:8px 14px}
+.checked{text-decoration:line-through;color:var(--on-variant)}
+.empty{color:var(--on-variant);font-style:italic;padding:8px 0}
+.ledger{font-variant-numeric:tabular-nums}
+footer{color:var(--on-variant);font-size:var(--fs-label);text-align:center;
+  padding:var(--sp-4) var(--sp-4) calc(var(--nav-h) + var(--sp-5))}
+.hidden{display:none}
+.sheet-close{width:100%}
+
+/* FIXED bottom navigation — kit standard: max 5 slots, flex:1, icon over
+   label, no horizontal scrolling. A 5th "More" slot opens the sheet. */
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;
+  height:calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+  padding-bottom:env(safe-area-inset-bottom, 0px);
+  background:color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--outline);display:flex}
+.bottom-nav button{flex:1 1 0;min-width:0;appearance:none;background:none;border:0;
+  color:var(--on-variant);font:inherit;font-size:11px;font-weight:600;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  padding:6px 4px;min-height:0;border-radius:0;
+  transition:color var(--dur-2) var(--ease-standard), transform var(--dur-1) var(--ease-out)}
+.bottom-nav button:active{transform:scale(.94)}
+.bottom-nav button svg{width:23px;height:23px;flex:none}
+.bottom-nav button.on,.bottom-nav button.active{color:var(--primary)}
+.bottom-nav button .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* Bottom sheet + scrim (kit) */
+.scrim{position:fixed;inset:0;z-index:40;background:var(--scrim);
+  display:flex;align-items:flex-end;justify-content:center;
+  animation:scrim-in var(--dur-2) var(--ease-standard) both}
+@keyframes scrim-in{from{opacity:0}to{opacity:1}}
+.scrim[hidden]{display:none}
+.sheet{background:var(--surface-1);width:100%;max-width:640px;max-height:86dvh;
+  overflow-y:auto;border-radius:var(--r-2xl) var(--r-2xl) 0 0;padding:var(--sp-5);
+  display:flex;flex-direction:column;gap:var(--sp-4);box-shadow:var(--el-3)}
+.sheet .grab{width:40px;height:4px;border-radius:var(--r-full);background:var(--outline);margin:0 auto}
+.sheet h3{font-size:var(--fs-heading);line-height:var(--lh-heading)}
+.sheet-item{display:flex;align-items:center;gap:var(--sp-3);width:100%;text-align:left;
+  background:var(--surface-2);color:var(--on-surface);border:1px solid var(--outline);
+  border-radius:var(--r-lg);padding:var(--sp-3) var(--sp-4);font:inherit;font-weight:600;
+  cursor:pointer;min-height:var(--tap-min);
+  transition:transform var(--dur-1) var(--ease-out), background-color var(--dur-2) var(--ease-standard)}
+.sheet-item:active{transform:scale(.97)}
+.sheet-item svg{width:22px;height:22px;flex:none;color:var(--primary)}
+
+</style>
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>Station Meals</h1>
+  <p>Vote. Cook. Split it fair. — Crew meal planner for fire / EMS / 24-hour houses.</p>
+</header>
+<main>
+  <div class="ondisk">🔒 <strong>On-device only.</strong> Everything in Station Meals is stored <strong>only on this device</strong> (browser local storage). No account, no server, no cloud. Nothing leaves this phone unless you tap Share or Export. Settlements are <em>recorded</em> here — the app never processes or holds money. Allergy flags are crew-entered reminders, not a food-safety guarantee: always check ingredients.</div>
+
+  <!-- CREW -->
+  <section id="crewSec">
+    <h2>1 · Crew</h2>
+    <div id="memberList"></div>
+    <h3>Add crew member</h3>
+    <label>Name</label><input id="mName" placeholder="e.g. Alvarez" autocomplete="off">
+    <label>Dietary flags (comma separated) — e.g. vegetarian, low-carb, no pork</label>
+    <input id="mDiet" placeholder="Dietary flags" autocomplete="off">
+    <label>⚠ ALLERGIES (comma separated) — shown in red everywhere, e.g. shellfish, peanuts</label>
+    <input id="mAllergy" placeholder="Allergies" autocomplete="off">
+    <label><input type="checkbox" id="mCook" style="width:auto" checked> In the who-cooks rotation</label>
+    <button id="addMemberBtn">Add member</button>
+  </section>
+
+  <!-- ROTATION -->
+  <section id="rotSec">
+    <h2>2 · Who-Cooks Rotation</h2>
+    <p class="mut">Rotation auto-advances when a meal is marked <strong>Cooked</strong>. You can also reorder, set who is next, or advance it by hand.</p>
+    <div id="rotationList"></div>
+    <button class="sec" id="advanceRotBtn">Advance rotation now</button>
+  </section>
+
+  <!-- PLAN -->
+  <section id="planSec">
+    <h2>3 · Plan a Meal / Propose an Idea</h2>
+    <label>Meal title</label><input id="mealTitle" placeholder="e.g. Chicken tacos" autocomplete="off">
+    <div class="row">
+      <div><label>Date</label><input id="mealDate" type="date"></div>
+      <div><label>Shift</label><select id="mealShift"><option>A Shift</option><option>B Shift</option><option>C Shift</option><option>Day</option><option>Night</option></select></div>
+    </div>
+    <div class="row">
+      <div><label>Cook</label><select id="mealCook"></select></div>
+      <div><label>Estimated cost ($)</label><input id="mealEst" type="number" min="0" step="0.01" placeholder="0.00"></div>
+    </div>
+    <label>Ingredients — one per line, start with a quantity if you can (e.g. “4 lb chicken”, “12 tortillas”, “2 onions”)</label>
+    <textarea id="mealIng" placeholder="4 lb chicken&#10;12 tortillas&#10;2 onions"></textarea>
+    <button id="addMealBtn">Add meal / idea</button>
+  </section>
+
+  <!-- VOTES -->
+  <section id="voteSec">
+    <h2>4 · Vote Board</h2>
+    <p class="mut">Crew votes on meal ideas. Ideas are sorted by score — most-wanted on top. Pick who is voting, then tap 👍 / 👎 on each idea (tap again to clear).</p>
+    <label>Voting as</label><select id="voterSel"></select>
+    <div id="voteList"></div>
+  </section>
+
+  <!-- MEALS -->
+  <section id="mealsSec">
+    <h2>5 · Planned Meals</h2>
+    <div id="mealList"></div>
+  </section>
+
+  <!-- SHOPPING -->
+  <section id="shopSec">
+    <h2>6 · Shopping List</h2>
+    <label>Build list from</label><select id="shopMealSel"></select>
+    <div id="shopList"></div>
+    <button class="sec" id="shareShopBtn">Share shopping list</button>
+    <button class="sec" id="copyShopBtn">Copy list as text</button>
+    <p class="mut" id="shareMsg"></p>
+  </section>
+
+  <!-- MONEY -->
+  <section id="moneySec">
+    <h2>7 · Cost Split &amp; Settle-Up</h2>
+    <p class="mut">Split math is exact to the cent: a total is divided in whole cents; when it doesn't divide evenly, the leftover pennies (never more than one per person) go one each to the first eaters listed — so shares always add back up to the exact receipt total.</p>
+    <h3>Record a grocery cost</h3>
+    <label>For meal (optional)</label><select id="expMealSel"></select>
+    <div class="row">
+      <div><label>Actual cost ($)</label><input id="expTotal" type="number" min="0" step="0.01" placeholder="0.00"></div>
+      <div><label>Who paid</label><select id="expPayerSel"></select></div>
+    </div>
+    <label>Who ate (split across these crew)</label>
+    <div id="eaterChecks"></div>
+    <button id="addExpBtn">Split it</button>
+    <div id="expList"></div>
+
+    <h3>Balances</h3>
+    <div id="balanceList" class="ledger"></div>
+    <h3>Who owes whom — simplest settle-up</h3>
+    <div id="settleList" class="ledger"></div>
+    <h3>Settlement history</h3>
+    <div id="settlementList"></div>
+  </section>
+
+  <!-- BACKUP -->
+  <section id="backupSec">
+    <h2>8 · Backup (JSON)</h2>
+    <p class="mut">Export everything — crew, meals, votes, expenses, ledger — as one JSON file. Import it on any device to restore. This is your data; keep the backup somewhere safe.</p>
+    <button class="sec" id="exportBtn">Export JSON backup</button>
+    <button class="sec" id="copyJsonBtn">Copy JSON to clipboard</button>
+    <label>Import JSON backup</label>
+    <input type="file" id="importFile" accept="application/json,.json">
+    <textarea id="importText" placeholder="…or paste backup JSON here"></textarea>
+    <button class="sec" id="importTextBtn">Import pasted JSON</button>
+    <p class="mut" id="backupMsg"></p>
+    <button class="hidden" id="wipeBtn" style="background:#555">Erase everything on this device</button>
+  </section>
+</main>
+<footer>Station Meals — MVP prototype. Single-device fallback build (no backend, no accounts). Records settlements only; never processes payments.</footer>
+
+<script>
+(function(){
+'use strict';
+var KEY='stationMeals.v1';
+var state = load() || {members:[], rotation:{order:[], next:0, counts:{}}, meals:[], expenses:[], settlements:[], shopChecks:{}};
+var idc = Date.now();
+function uid(p){ return p + (++idc).toString(36) + Math.random().toString(36).slice(2,7); }
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function cents(d){ return Math.round((parseFloat(d)||0)*100); }
+function fmt(c){ var s=(c<0?'-':''); c=Math.abs(c); return s+'$'+(c/100).toFixed(2); }
+function load(){ try{ var r=localStorage.getItem(KEY); return r?JSON.parse(r):null; }catch(e){ return null; } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+function member(id){ for(var i=0;i<state.members.length;i++) if(state.members[i].id===id) return state.members[i]; return null; }
+function mname(id){ var m=member(id); return m?m.name:'(removed)'; }
+
+/* ---------- Split math (exact cents) ----------
+   splitCents(total, eaterIds): base = floor(total/n); remainder r = total - base*n
+   (0 <= r < n). The first r eaters IN THE ORDER GIVEN get +1 cent.
+   Shares therefore always sum EXACTLY to total. */
+function splitCents(total, eaterIds){
+  var shares={}, n=eaterIds.length; if(!n||total<0) return shares;
+  var base=Math.floor(total/n), r=total-base*n;
+  eaterIds.forEach(function(id,i){ shares[id]=base+(i<r?1:0); });
+  return shares;
+}
+/* Balances derived, never stored: payer +total, eater -share, settlement from +amt / to -amt. Sum is always 0. */
+function computeBalances(){
+  var bal={}; state.members.forEach(function(m){ bal[m.id]=0; });
+  state.expenses.forEach(function(e){
+    if(!(e.paidBy in bal)) bal[e.paidBy]=0;
+    bal[e.paidBy]+=e.totalCents;
+    Object.keys(e.shares).forEach(function(id){ if(!(id in bal)) bal[id]=0; bal[id]-=e.shares[id]; });
+  });
+  state.settlements.forEach(function(s){
+    if(!(s.from in bal)) bal[s.from]=0; if(!(s.to in bal)) bal[s.to]=0;
+    bal[s.from]+=s.amountCents; bal[s.to]-=s.amountCents;
+  });
+  return bal;
+}
+/* Greedy simplest settle-up: biggest debtor pays biggest creditor. */
+function settleSuggestions(){
+  var bal=computeBalances(), debt=[], cred=[];
+  Object.keys(bal).forEach(function(id){ if(bal[id]<0) debt.push({id:id,amt:-bal[id]}); else if(bal[id]>0) cred.push({id:id,amt:bal[id]}); });
+  debt.sort(function(a,b){return b.amt-a.amt;}); cred.sort(function(a,b){return b.amt-a.amt;});
+  var out=[], i=0, j=0;
+  while(i<debt.length && j<cred.length){
+    var pay=Math.min(debt[i].amt, cred[j].amt);
+    if(pay>0) out.push({from:debt[i].id, to:cred[j].id, amountCents:pay});
+    debt[i].amt-=pay; cred[j].amt-=pay;
+    if(debt[i].amt===0) i++; if(cred[j].amt===0) j++;
+  }
+  return out;
+}
+function mealScore(m){ var s=0; Object.keys(m.votes||{}).forEach(function(k){ s+=m.votes[k]; }); return s; }
+function allergyWarnings(m){
+  var hay=((m.title||'')+' '+(m.ingredients||[]).map(function(x){return x.item;}).join(' ')).toLowerCase(), out=[];
+  state.members.forEach(function(mem){
+    (mem.allergies||[]).forEach(function(a){
+      var tok=a.trim().toLowerCase(); if(tok && hay.indexOf(tok)>=0) out.push({member:mem.name, allergy:a});
+    });
+  });
+  return out;
+}
+function nextCookId(){
+  var cooks=state.rotation.order.filter(function(id){ var m=member(id); return m && m.isCook; });
+  if(!cooks.length) return null;
+  var idx=Math.min(state.rotation.next, cooks.length-1); if(idx<0) idx=0;
+  return cooks[idx];
+}
+function advanceRotation(){
+  var cooks=state.rotation.order.filter(function(id){ var m=member(id); return m && m.isCook; });
+  if(cooks.length) state.rotation.next=(state.rotation.next+1)%cooks.length;
+}
+
+/* ---------- Actions ---------- */
+function addMember(name, dietStr, allergyStr, isCook){
+  var m={id:uid('m'), name:String(name||'').trim(),
+    dietary:(dietStr||'').split(',').map(function(s){return s.trim();}).filter(Boolean),
+    allergies:(allergyStr||'').split(',').map(function(s){return s.trim();}).filter(Boolean),
+    isCook:!!isCook};
+  if(!m.name) return null;
+  state.members.push(m); state.rotation.order.push(m.id); state.rotation.counts[m.id]=state.rotation.counts[m.id]||0;
+  save(); render(); return m;
+}
+function addMeal(data){
+  var cookId=data.cookId||'';
+  if(!cookId || cookId==='auto'){ cookId=nextCookId()||''; }
+  var meal={id:uid('meal'), title:String(data.title||'').trim(), date:data.date||'', shift:data.shift||'',
+    cookId:cookId, estCostCents:cents(data.estDollars), status:'planned', votes:{},
+    ingredients:(data.ingredientsText||'').split('\n').map(function(l){return l.trim();}).filter(Boolean).map(parseIngredient)};
+  if(!meal.title) return null;
+  state.meals.push(meal); save(); render(); return meal;
+}
+function parseIngredient(line){
+  var mm=line.match(/^([\d]+(?:\.[\d]+)?)\s*(.*)$/);
+  if(mm) return {qty:parseFloat(mm[1]), item:mm[2]||line, raw:line};
+  return {qty:null, item:line, raw:line};
+}
+function vote(mealId, memberId, val){
+  var m=null; state.meals.forEach(function(x){ if(x.id===mealId) m=x; }); if(!m||!memberId) return;
+  if(m.votes[memberId]===val) delete m.votes[memberId]; else m.votes[memberId]=val;
+  save(); render();
+}
+function markCooked(mealId){
+  state.meals.forEach(function(m){ if(m.id===mealId){ m.status='cooked';
+    if(m.cookId){ state.rotation.counts[m.cookId]=(state.rotation.counts[m.cookId]||0)+1;
+      var cooks=state.rotation.order.filter(function(id){ var mm=member(id); return mm && mm.isCook; });
+      var pos=cooks.indexOf(m.cookId); if(pos>=0) state.rotation.next=(pos+1)%Math.max(cooks.length,1);
+    } } });
+  save(); render();
+}
+function buildShoppingList(mealId){
+  var meals=state.meals.filter(function(m){ return !mealId || m.id===mealId; });
+  var agg={}, order=[];
+  meals.forEach(function(m){ (m.ingredients||[]).forEach(function(ing){
+    var key=ing.item.trim().toLowerCase();
+    if(!(key in agg)){ agg[key]={item:ing.item, qty:0, hasQty:false, lines:[]}; order.push(key); }
+    if(typeof ing.qty==='number'){ agg[key].qty+=ing.qty; agg[key].hasQty=true; } else agg[key].lines.push(ing.raw);
+  });});
+  return order.map(function(k){ var a=agg[k]; return {key:k, label:(a.hasQty? (Math.round(a.qty*100)/100)+' ':'')+a.item}; });
+}
+function addExpense(data){
+  var eaterIds=(data.eaterIds||[]).filter(function(id){ return !!member(id); });
+  var total=cents(data.totalDollars);
+  if(!data.paidBy || !eaterIds.length || total<=0) return null;
+  var e={id:uid('exp'), mealId:data.mealId||'', paidBy:data.paidBy, totalCents:total,
+    eaterIds:eaterIds, shares:splitCents(total, eaterIds), at:new Date().toISOString()};
+  state.expenses.push(e); save(); render(); return e;
+}
+function markSettled(from, to, amountCents){
+  var s={id:uid('set'), from:from, to:to, amountCents:amountCents, at:new Date().toISOString()};
+  state.settlements.push(s); save(); render(); return s;
+}
+function exportJSON(){ return JSON.stringify({app:'StationMeals', version:1, exportedAt:new Date().toISOString(), state:state}, null, 2); }
+function importJSON(text){
+  var obj=JSON.parse(text); var st=obj.state||obj;
+  if(!st || !Array.isArray(st.members) || !Array.isArray(st.meals)) throw new Error('Not a Station Meals backup');
+  state=st; if(!state.rotation) state.rotation={order:st.members.map(function(m){return m.id;}), next:0, counts:{}};
+  if(!state.shopChecks) state.shopChecks={}; if(!state.expenses) state.expenses=[]; if(!state.settlements) state.settlements=[];
+  save(); render();
+}
+function shareText(text, msgEl){
+  if(navigator.share){ navigator.share({title:'Station Meals', text:text}).catch(function(){}); if(msgEl) msgEl.textContent='Share sheet opened.'; return; }
+  copyText(text); if(msgEl) msgEl.textContent='No share sheet on this device — list copied to clipboard instead.';
+}
+function copyText(t){
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).catch(function(){}); }
+  else { var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy');}catch(e){} document.body.removeChild(ta); }
+}
+function shoppingText(){
+  var sel=$('shopMealSel').value; var items=buildShoppingList(sel||null);
+  var lines=['🛒 Station Meals — Shopping List'];
+  items.forEach(function(it){ lines.push((state.shopChecks[it.key]?'[x] ':'[ ] ')+it.label); });
+  return lines.join('\n');
+}
+
+/* ---------- Render ---------- */
+function opts(sel, list, val, emptyLabel){
+  sel.innerHTML=(emptyLabel? '<option value="">'+esc(emptyLabel)+'</option>':'') + list.map(function(o){ return '<option value="'+esc(o.id)+'"'+(o.id===val?' selected':'')+'>'+esc(o.name)+'</option>'; }).join('');
+}
+function render(){
+  /* members */
+  $('memberList').innerHTML = state.members.length ? state.members.map(function(m){
+    return '<div class="member"><strong>'+esc(m.name)+'</strong>'+(m.isCook?' <span class="tag">🍳 cook</span>':' <span class="tag">not cooking</span>')+
+      (m.allergies.length? '<span class="allergy">⚠ ALLERGY: '+esc(m.allergies.join(', '))+'</span>':'')+
+      (m.dietary.length? '<div>'+m.dietary.map(function(d){return '<span class="tag">'+esc(d)+'</span>';}).join('')+'</div>':'')+
+      ' <button class="sec sm" data-del-member="'+m.id+'">Remove</button></div>';
+  }).join('') : '<div class="empty">No crew yet — add your first member below. The app starts empty on purpose.</div>';
+  /* rotation */
+  var cooks=state.rotation.order.map(function(id){return member(id);}).filter(function(m){return m && m.isCook;});
+  var nxt=nextCookId();
+  $('rotationList').innerHTML = cooks.length ? cooks.map(function(m,i){
+    return '<div class="member">'+(m.id===nxt?'<strong>▶ NEXT UP: </strong>':'')+esc(m.name)+
+      ' <span class="mut">cooked '+(state.rotation.counts[m.id]||0)+'×</span> '+
+      '<button class="sec sm" data-rot-up="'+m.id+'">↑</button><button class="sec sm" data-rot-down="'+m.id+'">↓</button>'+
+      '<button class="sec sm" data-rot-next="'+m.id+'">Set next</button></div>';
+  }).join('') : '<div class="empty">No cooks in the rotation yet.</div>';
+  /* selects */
+  opts($('mealCook'), [{id:'auto', name:'Auto — next in rotation'}].concat(state.members), 'auto');
+  opts($('voterSel'), state.members, $('voterSel').value);
+  opts($('expPayerSel'), state.members, $('expPayerSel').value);
+  opts($('expMealSel'), state.meals.map(function(m){return{id:m.id,name:m.title};}), $('expMealSel').value, '— no specific meal —');
+  opts($('shopMealSel'), state.meals.map(function(m){return{id:m.id,name:m.title};}), $('shopMealSel').value, 'All planned meals');
+  /* vote board sorted by score desc */
+  var sorted=state.meals.slice().sort(function(a,b){ return mealScore(b)-mealScore(a) || a.title.localeCompare(b.title); });
+  $('voteList').innerHTML = sorted.length ? sorted.map(function(m){
+    var v=$('voterSel').value, my=(v && m.votes) ? (m.votes[v]||0) : 0;
+    return '<div class="meal"><span class="score '+(mealScore(m)>0?'pos':mealScore(m)<0?'neg':'')+'">'+(mealScore(m)>0?'+':'')+mealScore(m)+'</span> <strong>'+esc(m.title)+'</strong>'+
+      ' <span class="mut">cook: '+esc(mname(m.cookId))+' · '+esc(m.date||'')+' '+esc(m.shift||'')+'</span>'+
+      '<div class="vote"><button class="'+(my===1?'grn':'sec')+'" data-vote-up="'+m.id+'">👍</button><button class="'+(my===-1?'':'sec')+'" data-vote-down="'+m.id+'">👎</button></div></div>';
+  }).join('') : '<div class="empty">No meal ideas yet.</div>';
+  /* meals */
+  $('mealList').innerHTML = state.meals.length ? state.meals.map(function(m){
+    var warns=allergyWarnings(m);
+    return '<div class="meal"><strong>'+esc(m.title)+'</strong> <span class="tag">'+esc(m.status)+'</span><br><span class="mut">'+
+      esc(m.date||'no date')+' · '+esc(m.shift||'')+' · Cook: '+esc(mname(m.cookId))+' · Est. '+fmt(m.estCostCents)+' · Score '+(mealScore(m)>0?'+':'')+mealScore(m)+'</span>'+
+      (warns.length? '<div class="warn">⚠ ALLERGY WARNING: '+warns.map(function(w){return esc(w.member)+' — '+esc(w.allergy);}).join('; ')+'. Check ingredients before cooking.</div>':'')+
+      ((m.ingredients&&m.ingredients.length)? '<div class="mut">Ingredients: '+m.ingredients.map(function(i){return esc(i.raw);}).join(', ')+'</div>':'')+
+      (m.status!=='cooked'? ' <button class="grn sm" data-cooked="'+m.id+'">Mark cooked (advances rotation)</button>':'')+
+      ' <button class="sec sm" data-del-meal="'+m.id+'">Remove</button></div>';
+  }).join('') : '<div class="empty">No meals planned yet.</div>';
+  /* shopping */
+  var items=buildShoppingList($('shopMealSel').value||null);
+  $('shopList').innerHTML = items.length ? items.map(function(it){
+    var chk=!!state.shopChecks[it.key];
+    return '<div class="shopitem"><label style="color:var(--ink);margin:0"><input type="checkbox" data-shop="'+esc(it.key)+'" style="width:auto" '+(chk?'checked':'')+'> <span class="'+(chk?'checked':'')+'">'+esc(it.label)+'</span></label></div>';
+  }).join('') : '<div class="empty">No ingredients yet — plan a meal with ingredients and the list builds itself.</div>';
+  /* eaters */
+  $('eaterChecks').innerHTML = state.members.length ? state.members.map(function(m){
+    return '<label style="color:var(--ink)"><input type="checkbox" data-eater="'+m.id+'" style="width:auto" checked> '+esc(m.name)+'</label>';
+  }).join('') : '<div class="empty">Add crew first.</div>';
+  /* expenses */
+  $('expList').innerHTML = state.expenses.length ? state.expenses.map(function(e){
+    return '<div class="member"><strong>'+fmt(e.totalCents)+'</strong> paid by '+esc(mname(e.paidBy))+
+      '<div class="mut">Split: '+e.eaterIds.map(function(id){return esc(mname(id))+' '+fmt(e.shares[id]);}).join(' · ')+'</div></div>';
+  }).join('') : '<div class="empty">No costs recorded yet.</div>';
+  /* balances */
+  var bal=computeBalances(); var sum=Object.keys(bal).reduce(function(a,k){return a+bal[k];},0);
+  $('balanceList').innerHTML = state.members.length ? state.members.map(function(m){
+    var b=bal[m.id]||0;
+    return '<div class="balrow">'+esc(m.name)+': <strong class="'+(b>0?'pos':b<0?'neg':'')+'">'+(b>0?'+':'')+fmt(b)+'</strong> '+(b>0?'(crew owes them)':b<0?'(they owe the crew)':'(settled)')+'</div>';
+  }).join('') + '<p class="mut">Ledger check: all balances sum to '+fmt(sum)+' (must be $0.00).</p>' : '<div class="empty">Add crew first.</div>';
+  /* settle suggestions */
+  var sug=settleSuggestions();
+  $('settleList').innerHTML = sug.length ? sug.map(function(s){
+    return '<div class="balrow">'+esc(mname(s.from))+' pays '+esc(mname(s.to))+' <strong>'+fmt(s.amountCents)+'</strong> '+
+      '<button class="grn sm" data-settle="'+s.from+'|'+s.to+'|'+s.amountCents+'">Mark settled</button></div>';
+  }).join('') : '<div class="empty">All settled up. 🎉</div>';
+  $('settlementList').innerHTML = state.settlements.length ? state.settlements.map(function(s){
+    return '<div class="member">'+esc(mname(s.from))+' → '+esc(mname(s.to))+': <strong>'+fmt(s.amountCents)+'</strong> <span class="mut">'+esc((s.at||'').slice(0,10))+'</span></div>';
+  }).join('') : '<div class="empty">No settlements recorded yet.</div>';
+  $('wipeBtn').classList.toggle('hidden', !(state.members.length||state.meals.length||state.expenses.length));
+}
+
+/* ---------- Wiring ---------- */
+document.addEventListener('click', function(ev){
+  var t=ev.target, a;
+  if(t.id==='addMemberBtn'){ var m=addMember($('mName').value, $('mDiet').value, $('mAllergy').value, $('mCook').checked); if(m){ $('mName').value=''; $('mDiet').value=''; $('mAllergy').value=''; } }
+  else if(t.id==='addMealBtn'){ var meal=addMeal({title:$('mealTitle').value, date:$('mealDate').value, shift:$('mealShift').value, cookId:$('mealCook').value, estDollars:$('mealEst').value, ingredientsText:$('mealIng').value}); if(meal){ $('mealTitle').value=''; $('mealIng').value=''; $('mealEst').value=''; } }
+  else if(t.id==='advanceRotBtn'){ advanceRotation(); save(); render(); }
+  else if(t.id==='addExpBtn'){ var eaters=[]; document.querySelectorAll('[data-eater]').forEach(function(cb){ if(cb.checked) eaters.push(cb.getAttribute('data-eater')); });
+    var e=addExpense({mealId:$('expMealSel').value, paidBy:$('expPayerSel').value, totalDollars:$('expTotal').value, eaterIds:eaters}); if(e) $('expTotal').value=''; }
+  else if(t.id==='shareShopBtn'){ shareText(shoppingText(), $('shareMsg')); }
+  else if(t.id==='copyShopBtn'){ copyText(shoppingText()); $('shareMsg').textContent='Shopping list copied to clipboard.'; }
+  else if(t.id==='exportBtn'){ var blob=new Blob([exportJSON()],{type:'application/json'}); var url=URL.createObjectURL(blob); var aEl=document.createElement('a'); aEl.href=url; aEl.download='station-meals-backup.json'; document.body.appendChild(aEl); aEl.click(); document.body.removeChild(aEl); $('backupMsg').textContent='Backup downloaded.'; }
+  else if(t.id==='copyJsonBtn'){ copyText(exportJSON()); $('backupMsg').textContent='Backup JSON copied to clipboard.'; }
+  else if(t.id==='importTextBtn'){ try{ importJSON($('importText').value); $('backupMsg').textContent='Backup imported.'; }catch(err){ $('backupMsg').textContent='Import failed: '+err.message; } }
+  else if(t.id==='wipeBtn'){ if(window.confirm('Erase ALL Station Meals data on this device?')){ state={members:[],rotation:{order:[],next:0,counts:{}},meals:[],expenses:[],settlements:[],shopChecks:{}}; save(); render(); } }
+  else if((a=t.getAttribute('data-del-member'))){ state.members=state.members.filter(function(m){return m.id!==a;}); state.rotation.order=state.rotation.order.filter(function(id){return id!==a;}); save(); render(); }
+  else if((a=t.getAttribute('data-del-meal'))){ state.meals=state.meals.filter(function(m){return m.id!==a;}); save(); render(); }
+  else if((a=t.getAttribute('data-cooked'))){ markCooked(a); }
+  else if((a=t.getAttribute('data-vote-up'))){ vote(a, $('voterSel').value, 1); }
+  else if((a=t.getAttribute('data-vote-down'))){ vote(a, $('voterSel').value, -1); }
+  else if((a=t.getAttribute('data-settle'))){ var p=a.split('|'); markSettled(p[0], p[1], parseInt(p[2],10)); }
+  else if((a=t.getAttribute('data-rot-next'))){ var cooks=state.rotation.order.filter(function(id){ var mm=member(id); return mm && mm.isCook; }); var ix=cooks.indexOf(a); if(ix>=0){ state.rotation.next=ix; save(); render(); } }
+  else if((a=t.getAttribute('data-rot-up')) || (a=t.getAttribute('data-rot-down'))){
+    var up=!!t.getAttribute('data-rot-up'); var id=a; var order=state.rotation.order; var i=order.indexOf(id); var j=up? i-1 : i+1;
+    if(i>=0 && j>=0 && j<order.length){ var tmp=order[i]; order[i]=order[j]; order[j]=tmp; save(); render(); } }
+});
+document.addEventListener('change', function(ev){
+  var t=ev.target, a=t.getAttribute && t.getAttribute('data-shop');
+  if(a!==null && a!==undefined && t.type==='checkbox'){ state.shopChecks[a]=t.checked; save(); render(); }
+  if(t.id==='shopMealSel'){ render(); }
+  if(t.id==='importFile' && t.files && t.files[0]){ var r=new FileReader(); r.onload=function(){ try{ importJSON(String(r.result)); $('backupMsg').textContent='Backup imported from file.'; }catch(err){ $('backupMsg').textContent='Import failed: '+err.message; } }; r.readAsText(t.files[0]); }
+});
+
+/* Test / integration surface */
+window.SM = { get state(){ return state; }, splitCents:splitCents, computeBalances:computeBalances,
+  settleSuggestions:settleSuggestions, addMember:addMember, addMeal:addMeal, vote:vote, mealScore:mealScore,
+  buildShoppingList:buildShoppingList, addExpense:addExpense, markSettled:markSettled, markCooked:markCooked,
+  exportJSON:exportJSON, importJSON:importJSON, nextCookId:nextCookId, allergyWarnings:allergyWarnings, KEY:KEY };
+
+render();
+})();
+</script>
+
+<nav class="bottom-nav" aria-label="Main">
+  <button type="button" data-scroll="crewSec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="lbl">Crew</span></button>
+  <button type="button" data-scroll="planSec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg><span class="lbl">Plan</span></button>
+  <button type="button" data-scroll="voteSec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg><span class="lbl">Vote</span></button>
+  <button type="button" data-scroll="moneySec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg><span class="lbl">Money</span></button>
+  <button type="button" id="moreBtn" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg><span class="lbl">More</span></button>
+</nav>
+
+<div class="scrim" id="moreScrim" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="More sections">
+    <div class="grab"></div>
+    <h3>More sections</h3>
+    <button class="sheet-item" type="button" data-scroll="rotSec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>Cook rotation</button>
+    <button class="sheet-item" type="button" data-scroll="mealsSec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>Planned meals</button>
+    <button class="sheet-item" type="button" data-scroll="shopSec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>Shopping list</button>
+    <button class="sheet-item" type="button" data-scroll="backupSec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Backup</button>
+    <button class="sec sheet-close" type="button" id="moreClose">Close</button>
+  </div>
+</div>
+
+<script>
+/* Mergify Design Standard v1 — transitions.js (classic script, no modules,
+   no dependencies — safe to inline into a single-file offline app).
+   Exposes window.MergifyMotion:
+     .reduced()                 -> true if user prefers reduced motion
+     .swap(updateFn)            -> View Transitions API screen swap w/ fallback
+     .flip(parentEl, mutateFn)  -> FLIP list animator (add/remove/reorder)
+     .countUp(el, to, suffix)   -> animated dashboard number
+     .toast(message)            -> standard toast
+   The full MIT @formkit/auto-animate is vendored next to this file as
+   auto-animate.mjs for builds that use a bundler/module loader. This FLIP
+   implementation is the equivalent for single-file apps (where an ESM
+   import can't be inlined as a classic script): it covers the standard's
+   actual use — list add/remove/reorder at ~250ms, transform/opacity only.
+   Animate transform + opacity only. Respect reduced motion everywhere. */
+(function () {
+  "use strict";
+  var mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function reduced() { return mq.matches; }
+
+  /* Screen swap: use the View Transitions API when present (Baseline 2025,
+     same-document), else run the update instantly. A running view
+     transition briefly blocks pointer input — keep updates synchronous
+     and fast; never wrap async/network work in swap(). */
+  function swap(updateFn) {
+    if (reduced() || typeof document.startViewTransition !== "function") {
+      updateFn();
+      return Promise.resolve();
+    }
+    try {
+      var vt = document.startViewTransition(function () { updateFn(); });
+      return (vt && vt.finished) ? vt.finished.catch(function () {}) : Promise.resolve();
+    } catch (e) { updateFn(); return Promise.resolve(); }
+  }
+
+  /* FLIP list animator. mutateFn() performs the DOM change (add, remove,
+     reorder children of parentEl). Surviving children glide from old to
+     new position; entering children rise in. Removed children are handled
+     by CSS fade-out only if the app keeps them one frame (see
+     motion.css .flip-leave) — the simple, robust default here is:
+     survivors glide, entrances animate, exits are instant.
+     For exit animations use the vendored AutoAnimate module instead. */
+  function flip(parent, mutateFn) {
+    if (reduced() || !parent) { mutateFn(); return; }
+    var first = new Map();
+    Array.prototype.forEach.call(parent.children, function (el) {
+      first.set(el, el.getBoundingClientRect());
+    });
+    mutateFn();
+    Array.prototype.forEach.call(parent.children, function (el) {
+      var f = first.get(el);
+      if (!f) { /* entering */
+        el.classList.add("flip-enter");
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () { el.classList.remove("flip-enter"); });
+        });
+        el.classList.add("flip-item");
+        return;
+      }
+      var l = el.getBoundingClientRect();
+      var dx = f.left - l.left, dy = f.top - l.top;
+      if (dx || dy) {
+        el.classList.add("flip-item");
+        el.style.transform = "translate(" + dx + "px," + dy + "px)";
+        el.style.transition = "none";
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            el.style.transition = "";
+            el.style.transform = "";
+          });
+        });
+      }
+    });
+  }
+
+  function countUp(el, to, suffix) {
+    suffix = suffix || "";
+    if (reduced()) { el.textContent = to + suffix; return; }
+    var dur = 500, t0 = null, from = 0;
+    function step(ts) {
+      if (!t0) t0 = ts;
+      var p = Math.min(1, (ts - t0) / dur);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(from + (to - from) * eased) + suffix;
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  function toast(message) {
+    var wrap = document.querySelector(".toast-wrap");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.className = "toast-wrap";
+      document.body.appendChild(wrap);
+    }
+    var t = document.createElement("div");
+    t.className = "toast";
+    t.innerHTML = CHECK + "<span></span>";
+    t.lastChild.textContent = message;
+    wrap.appendChild(t);
+    setTimeout(function () {
+      t.style.transition = "opacity 200ms, transform 200ms";
+      t.style.opacity = "0"; t.style.transform = "translateY(8px)";
+      setTimeout(function () { t.remove(); }, 220);
+    }, 2200);
+  }
+
+  window.MergifyMotion = { reduced: reduced, swap: swap, flip: flip,
+                           countUp: countUp, toast: toast };
+})();
+</script>
+<script>
+/* Design Standard retrofit wiring: fixed bottom nav = section shortcuts for
+   this single-page app (scroll only; no app logic touched), More sheet, and
+   reduced-motion-aware smooth scrolling via the kit helper. */
+(function(){
+  "use strict";
+  var M = window.MergifyMotion;
+  var scrim = document.getElementById("moreScrim");
+  function closeSheet(){ if (scrim) scrim.hidden = true; }
+  function goTo(id){
+    var el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: (M && M.reduced()) ? "auto" : "smooth", block: "start" });
+    closeSheet();
+  }
+  document.querySelectorAll("[data-scroll]").forEach(function(b){
+    b.addEventListener("click", function(){ goTo(b.getAttribute("data-scroll")); });
+  });
+  var moreBtn = document.getElementById("moreBtn");
+  if (moreBtn) moreBtn.addEventListener("click", function(){ if (scrim) scrim.hidden = false; });
+  var closeBtn = document.getElementById("moreClose");
+  if (closeBtn) closeBtn.addEventListener("click", closeSheet);
+  if (scrim) scrim.addEventListener("click", function(e){ if (e.target === scrim) closeSheet(); });
+})();
+</script>
+</body>
+</html>
